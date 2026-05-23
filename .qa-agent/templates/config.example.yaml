@@ -1,0 +1,53 @@
+# qa-agent.config.yaml（示例）
+# ------------------------------------------------------------
+# 把本文件复制到**项目根目录**并重命名为 `qa-agent.config.yaml`，
+# 宿主 Agent 在进入 skill 01 之前会自动加载它。所有字段均为可选，
+# 缺省时使用 QA-Agent 内置默认值。
+# ------------------------------------------------------------
+
+# 1) 需求文档来源 ---------------------------------------------
+requirements:
+  # 主需求文档路径（相对项目根）。缺省时宿主 Agent 自行从 README、
+  # docs/、PRD.md 等位置推断。
+  source: ./docs/PRD.md
+  # 额外需要纳入分析的文档（API spec、设计稿说明等）。
+  extraFiles:
+    - ./docs/api-spec.md
+
+# 2) 项目类型与启动方式 ---------------------------------------
+project:
+  # 显式声明项目类型，跳过 skill 02 的自动识别。
+  # 可选值：web-frontend | web-backend | web-fullstack | cli | library | api
+  type: web-fullstack
+  launch:
+    # 启动命令；可以是单条字符串或数组。
+    command: pnpm dev
+    # 就绪判定：当下列 URL 返回 2xx/3xx 时视为启动成功。
+    readyUrl: http://localhost:3000
+    # 等待就绪的最长时间（毫秒）。
+    readyTimeoutMs: 60000
+  # 测试账号——禁止使用真实生产凭据。
+  testCredentials:
+    email: qa@example.com
+    password: change-me
+
+# 3) 审计开关 -------------------------------------------------
+audit:
+  aiTaste:
+    enabled: true
+    # AI 味指数高于该阈值时在报告中标红。
+    threshold: 50
+  a11y:
+    enabled: true
+  # UI 审计使用的视口宽度（像素）。
+  viewports: [375, 768, 1440]
+
+# 4) 跳过指定 AC ----------------------------------------------
+# 支持通配符。被跳过的 AC 在报告中状态为 Skipped。
+skip:
+  - AC-007-*
+
+# 5) 报告输出 -------------------------------------------------
+# 最终 qa-report.md 的写入路径。中间产物始终位于
+# .qa-agent/run/<timestamp>/ 下。
+reportPath: ./qa-report.md

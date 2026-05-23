@@ -1,0 +1,318 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://qa-agent.local/schemas/qa-report.schema.json",
+  "title": "QA-Agent 中间产物与报告 Schema",
+  "description": "覆盖 capabilities / requirements / ac-list / ac-result / qa-report 五种产物。M1 阶段仅 capabilities / requirements / ac-list 必填。",
+  "definitions": {
+    "Priority": {
+      "type": "string",
+      "enum": ["must", "should", "nice"]
+    },
+    "TestMethod": {
+      "type": "string",
+      "enum": ["browser", "http", "cli", "static", "manual"]
+    },
+    "EvidenceKind": {
+      "type": "string",
+      "enum": ["screenshot", "dom-snapshot", "http-trace", "console-log", "video-clip", "file-locator"]
+    },
+    "ACStatus": {
+      "type": "string",
+      "enum": ["Pass", "Fail", "Blocked", "Skipped", "Not Tested"]
+    },
+    "Source": {
+      "type": "object",
+      "required": ["file", "locator"],
+      "properties": {
+        "file": { "type": "string", "description": "相对项目根的路径" },
+        "locator": { "type": "string", "description": "L起-L止 或 #markdown 锚点" }
+      }
+    },
+    "Capabilities": {
+      "type": "object",
+      "required": ["capabilities"],
+      "additionalProperties": false,
+      "properties": {
+        "capabilities": {
+          "type": "object",
+          "required": ["read-file", "write-file", "run-command"],
+          "additionalProperties": { "type": "boolean" },
+          "properties": {
+            "read-file": { "type": "boolean" },
+            "write-file": { "type": "boolean" },
+            "run-command": { "type": "boolean" },
+            "browser-control": { "type": "boolean" },
+            "http-request": { "type": "boolean" },
+            "vision-judge": { "type": "boolean" }
+          }
+        },
+        "fallbacks": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "Requirement": {
+      "type": "object",
+      "required": ["id", "title", "description", "priority", "category", "source"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^R-\\d{3}$" },
+        "title": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string" },
+        "priority": { "$ref": "#/definitions/Priority" },
+        "category": {
+          "type": "string",
+          "enum": ["functional", "ui", "a11y", "ux", "non-functional"]
+        },
+        "source": { "$ref": "#/definitions/Source" },
+        "rationale": { "type": "string" },
+        "assumptions": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "RequirementsFile": {
+      "type": "object",
+      "required": ["meta", "items"],
+      "properties": {
+        "meta": {
+          "type": "object",
+          "required": ["generatedAt", "sources"],
+          "additionalProperties": false,
+          "properties": {
+            "generatedAt": { "type": "string", "format": "date-time" },
+            "sources": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "model": { "type": "string" },
+            "fallback": {
+              "type": "string",
+              "enum": ["inferred-from-code", "extraction-failed"]
+            },
+            "warnings": {
+              "type": "array",
+              "items": { "type": "string" }
+            }
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/Requirement" }
+        }
+      }
+    },
+    "AcceptanceCriterion": {
+      "type": "object",
+      "required": [
+        "id", "requirementId", "priority",
+        "given", "when", "then",
+        "testMethod", "evidenceExpected", "source"
+      ],
+      "properties": {
+        "id": { "type": "string", "pattern": "^AC-\\d{3}-\\d+$" },
+        "requirementId": { "type": "string", "pattern": "^R-\\d{3}$" },
+        "priority": { "$ref": "#/definitions/Priority" },
+        "given": { "type": "string" },
+        "when": { "type": "string" },
+        "then": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" }
+        },
+        "testMethod": { "$ref": "#/definitions/TestMethod" },
+        "evidenceExpected": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/EvidenceKind" }
+        },
+        "source": { "$ref": "#/definitions/Source" },
+        "notes": { "type": "string" }
+      }
+    },
+    "AcceptanceCriteriaFile": {
+      "type": "object",
+      "required": ["meta", "items"],
+      "properties": {
+        "meta": {
+          "type": "object",
+          "required": ["generatedAt"],
+          "properties": {
+            "generatedAt": { "type": "string", "format": "date-time" },
+            "model": { "type": "string" },
+            "warnings": {
+              "type": "array",
+              "items": { "type": "string" }
+            }
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/AcceptanceCriterion" }
+        }
+      }
+    },
+    "Evidence": {
+      "type": "object",
+      "required": ["kind", "path"],
+      "properties": {
+        "kind": { "$ref": "#/definitions/EvidenceKind" },
+        "path": { "type": "string", "description": "相对 run 目录的路径" },
+        "note": { "type": "string" }
+      }
+    },
+    "AcResult": {
+      "type": "object",
+      "required": ["acId", "status"],
+      "properties": {
+        "acId": { "type": "string", "pattern": "^AC-\\d{3}-\\d+$" },
+        "status": { "$ref": "#/definitions/ACStatus" },
+        "expected": { "type": "string" },
+        "actual": { "type": "string" },
+        "reproSteps": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "evidence": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/Evidence" }
+        },
+        "relatedFiles": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/Source" }
+        },
+        "suggestion": { "type": "string" },
+        "severity": {
+          "type": "string",
+          "enum": ["Low", "Medium", "High", "Critical"]
+        },
+        "reason": {
+          "type": ["string", "null"],
+          "description": "Blocked / Skipped 时的原因 code，如 launch-failed / capability-missing:browser-control / evidence-incomplete / user-skipped"
+        },
+        "notes": { "type": "string" }
+      }
+    },
+    "Profile": {
+      "type": "object",
+      "required": ["type", "reasons"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["web-fullstack", "web-frontend", "web-backend", "api", "cli", "library", "unknown"]
+        },
+        "framework": { "type": "string" },
+        "packageManager": {
+          "type": "string",
+          "enum": ["npm", "pnpm", "yarn", "bun", "pip", "poetry", "maven", "gradle", "go", "cargo", "unknown"]
+        },
+        "suggestedLaunch": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "command": { "type": "string" },
+            "env": {
+              "type": "object",
+              "additionalProperties": { "type": "string" }
+            },
+            "port": { "type": "integer" }
+          }
+        },
+        "suggestedReadyUrl": { "type": "string" },
+        "detectedRoutes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "methods", "file"],
+            "additionalProperties": false,
+            "properties": {
+              "path": { "type": "string" },
+              "methods": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]
+                }
+              },
+              "file": { "type": "string" }
+            }
+          }
+        },
+        "reasons": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "LaunchResult": {
+      "type": "object",
+      "required": ["stopped"],
+      "additionalProperties": false,
+      "properties": {
+        "pid": { "type": ["integer", "null"] },
+        "port": { "type": ["integer", "null"] },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "readyAt": { "type": ["string", "null"], "format": "date-time" },
+        "healthcheck": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "url": { "type": "string" },
+            "statusCode": { "type": ["integer", "null"] },
+            "reason": { "type": "string" }
+          }
+        },
+        "logPath": { "type": "string" },
+        "stopped": { "type": "boolean" },
+        "stoppedAt": { "type": "string", "format": "date-time" },
+        "reason": { "type": "string" }
+      }
+    },
+    "RunSummary": {
+      "type": "object",
+      "required": ["mode", "acCounts", "verdict"],
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "M1 (requirements-only)",
+            "M2 (functional)",
+            "full"
+          ]
+        },
+        "requirementsCount": { "type": "integer" },
+        "acCounts": {
+          "type": "object",
+          "required": ["pass", "fail", "blocked", "skipped", "notTested"],
+          "additionalProperties": false,
+          "properties": {
+            "pass": { "type": "integer" },
+            "fail": { "type": "integer" },
+            "blocked": { "type": "integer" },
+            "skipped": { "type": "integer" },
+            "notTested": { "type": "integer" }
+          }
+        },
+        "mustAllPassed": { "type": "boolean" },
+        "failures": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^AC-\\d{3}-\\d+$" }
+        },
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "合格",
+            "有条件合格",
+            "不合格",
+            "暂缓判定"
+          ]
+        }
+      }
+    }
+  },
+  "type": "object",
+  "description": "顶层为占位用 — 实际中间文件按 definitions 中各类型校验。"
+}
